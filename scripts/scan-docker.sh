@@ -16,7 +16,6 @@ if [[ -f "$DOCKERFILE_PATH" ]]; then
   set +e
   hadolint -f json "$DOCKERFILE_PATH" > /tmp/hadolint.json
   HL_EXIT=$?
-  set -e
   cat /tmp/hadolint.json 2>/dev/null || echo "(empty or missing)"
 
   if [[ "$HL_EXIT" -ne 0 ]] &&
@@ -58,8 +57,26 @@ if [[ -f "$DOCKERFILE_PATH" ]]; then
       id=$(jq -r '.VulnerabilityID' <<< "$vuln")
       pkg=$(jq -r '.PkgName' <<< "$vuln")
       sev=$(jq -r '.Severity' <<< "$vuln")
+      id=$(jq -r .VulnerabilityID <<< "$vuln")
+      pkg=$(jq -r .PkgName <<< "$vuln")
+      version=$(jq -r .InstalledVersion <<< "$vuln")
+      severity=$(jq -r .Severity <<< "$vuln")
+      title_text=$(jq -r .Title <<< "$vuln")
+      description=$(jq -r .Description <<< "$vuln")
+      url=$(jq -r .PrimaryURL <<< "$vuln")
       title="Trivy Docker: $id in $pkg ($sev)"
-      body=$(printf '```json\n%s\n```' "$vuln")
+
+      body=$(cat << EOF
+            ** Pacote :** $pkg
+            ** Versão instalada :** $version
+            ** Gravidade :** $severity
+            ** Título :** $title_text
+            ** Descrição :**
+            > $description
+
+            [Mais informações]($url)
+EOF
+      )
 
       mark_problem
       issue_info=$(find_issue "$title" || true)

@@ -65,7 +65,6 @@ if (( mis_count > 0 )); then
       fi
     fi
   done
-  set -e
 else
   echo "::warning:: Trivy config não gerou /tmp/trivy_tf.json ou não encontrou desconfiguração"
 fi
