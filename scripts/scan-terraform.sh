@@ -37,3 +37,36 @@ jq -c '.results.violations[]?' /tmp/terrascan.json | while read -r vio; do
     fi
   fi
 done
+
+################# SCAN TRIVY ######################
+
+trivy config \
+  --format json \
+  --severity HIGH,CRITICAL \
+  --skip-files Dockerfile \
+  -o /tmp/trivy_tf.json \
+  "$WORKDIR" || true
+
+mis_count=$(jq '[(.Results // [])[].Misconfigurations[]?] | length' /tmp/trivy_tf.json 2>/dev/null)
+if (( mis_count > 0 )); then
+set +e
+jq -c '(.Results // [])[].Misconfigurations[]?' /tmp/trivy_tf.json | while read -r mis; do
+id=$(jq -r .ID <<< "$mis")
+title="Trivy Terraform: $id"
+mark_problem || true
+issue_info=$(find_issue "$title" || true)
+if [[ -z "$issue_info" ]]; then
+create_issue "$title" "$(printf '```json\n%s\n```' "$mis")" "terraform-security" || true
+else
+num=${issue_info%%:*}
+state=${issue_info##*:}
+if [[ "$state" == "closed" ]]; then
+reopen_issue "$num" || true
+
+fi
+fi
+done
+set -e
+else 
+  echo "::warning:: Trivy config não gerou /tmp/trivy_tf.json ou não encontrou desconfiguração"
+fi
