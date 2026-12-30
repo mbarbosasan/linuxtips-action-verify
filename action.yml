@@ -28,7 +28,12 @@ runs:
         sudo apt-get install trivy
 
         # Install Terrascan
-        curl -L "$(curl -s https://api.github.com/repos/tenable/terrascan/releases/latest | grep -o -E "https://.+?_Linux_x86_64.tar.gz")" > terrascan.tar.gz
+        TERRASCAN_URL="$(
+          curl -fsSL https://api.github.com/repos/tenable/terrascan/releases/latest |
+            jq -r '.assets[] | select(.name | test("_Linux_x86_64\\.tar\\.gz$")) | .browser_download_url'
+        )"
+        test -n "$TERRASCAN_URL"
+        curl -fsSL "$TERRASCAN_URL" > terrascan.tar.gz
         tar -xf terrascan.tar.gz terrascan && rm terrascan.tar.gz
         sudo install terrascan /usr/local/bin && rm terrascan
         terrascan
@@ -39,7 +44,7 @@ runs:
     - name: Scan Docker
       shell: bash
       env:
-        BUILD_CONTEXT: ${{ github.event.inputs.docker-context }}
+        BUILD_CONTEXT: ${{ inputs.docker-context }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         bash "${{github.action_path}}/scripts/scan-docker.sh"
