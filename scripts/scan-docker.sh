@@ -44,10 +44,13 @@ if [[ -f "$DOCKERFILE_PATH" ]]; then
   fi
 
   #################### SCAN TRIVY #######################
+
+  set +e
   trivy image "$IMAGE" \
     --severity HIGH,CRITICAL \
     --format json \
     --output /tmp/trivy_image.json || true
+  set -e
 
   if [[ -s /tmp/trivy_image.json ]] &&
     jq -e '[.Results[].Vulnerabilities[]?] | length > 0' /tmp/trivy_image.json >/dev/null 2>&1; then
