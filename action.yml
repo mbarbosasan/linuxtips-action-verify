@@ -1,14 +1,15 @@
 name: Check Lint and Scan Docker/Terraform Vulnerabilities
 
 inputs:
-  docker-context: 
+  docker-context:
     default: '.'
     required: false
-    description: 'Diretório onde está o Dockerfile dentro do repositório'
+    description: 'Diretório onde está o Dockerfile dentro do repo'
 
 runs:
   using: composite
   steps:
+
     - name: Install Dependencies
       shell: bash
       run: |
@@ -19,49 +20,47 @@ runs:
       shell: bash
       run: |
         # Install Hadolint
-        curl -sSL https://raw.githubusercontent.com/hadolint/hadolint/refs/heads/master/install.sh | sh
+        curl -fsSL "https://github.com/hadolint/hadolint/releases/latest/download/hadolint-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)" -o /tmp/hadolint \
+          && sudo install -m 755 /tmp/hadolint /usr/local/bin/hadolint
 
         # Install Trivy
         wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
         echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee -a /etc/apt/sources.list.d/trivy.list
         sudo apt-get update
-        sudo apt-get install trivy
+        sudo apt-get install -y trivy
 
-        # Install Terrascan
-        TERRASCAN_URL="$(
-          curl -fsSL https://api.github.com/repos/tenable/terrascan/releases/latest |
-            jq -r '.assets[] | select(.name | test("_Linux_x86_64\\.tar\\.gz$")) | .browser_download_url'
-        )"
-        test -n "$TERRASCAN_URL"
-        curl -fsSL "$TERRASCAN_URL" > terrascan.tar.gz
-        tar -xf terrascan.tar.gz terrascan && rm terrascan.tar.gz
-        sudo install terrascan /usr/local/bin && rm terrascan
+        # Terrascan
+        TERRASCAN_URL=$(curl -s https://api.github.com/repos/tenable/terrascan/releases/latest \
+          | jq -r '.assets[] | select(.name | test("_Linux_x86_64\\.tar\\.gz$")) | .browser_download_url')
+
+        curl -sL "$TERRASCAN_URL" -o terrascan.tar.gz
+        tar -xf terrascan.tar.gz terrascan && sudo install terrascan /usr/local/bin && rm terrascan terrascan.tar.gz
         terrascan
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     - name: Scan Docker
       shell: bash
       env:
-        BUILD_CONTEXT: ${{ inputs.docker-context }}
         GITHUB_TOKEN: ${{ github.token }}
+        BUILD_CONTEXT: ${{ inputs.docker-context }}
       run: |
-        bash "${{github.action_path}}/scripts/scan-docker.sh"
+        bash "${{ github.action_path }}/scripts/scan-docker.sh"
 
     - name: Scan Terraform
       shell: bash
-      env: 
+      env:
         GITHUB_TOKEN: ${{ github.token }}
       run: |
-        bash "${{github.action_path}}/scripts/scan-terraform.sh"
+        bash "${{ github.action_path }}/scripts/scan-terraform.sh"
 
-    - name: Fail if problems were found
+    - name: Fail If Problems Were Found
       shell: bash
       run: |
         if [ -f "$GITHUB_WORKSPACE/issues_found.flag" ]; then
-          echo "Vulnerabilidades encontradas -- falhando job"
+          echo "Vulnerabilidades encontradas — falhando job"
           exit 1
-        else 
+        else
           echo "Nenhum problema pendente"
         fi
