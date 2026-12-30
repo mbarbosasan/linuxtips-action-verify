@@ -10,7 +10,29 @@ IMAGE="imagem-verificada"
 DOCKERFILE_PATH="$WORKDIR/$CTX/Dockerfile"
 
 if [[ -f "$DOCKERFILE_PATH" ]]; then
-  docker build -t "$IMAGE" "$CTX"
+  set +e
+  docker build -t "$IMAGE" "$WORKDIR/$CTX"
+  BUILD_EXIT=$?
+  set -e
+
+  if [[ "$BUILD_EXIT" -ne 0 ]]; then
+    title="Docker build failed"
+    body="Falha ao construir a imagem Docker usando o contexto \`$CTX\` e o Dockerfile \`$DOCKERFILE_PATH\`."
+
+    mark_problem
+    issue_info=$(find_issue "$title" || true)
+
+    if [[ -z "$issue_info" ]]; then
+      create_issue "$title" "$body" "docker-security"
+    else
+      num="${issue_info%%:*}"
+      state="${issue_info##*:}"
+
+      if [[ "$state" == "closed" ]]; then
+        reopen_issue "$num"
+      fi
+    fi
+  fi
 
   #################### SCAN HADOLINT ####################
   set +e
@@ -25,7 +47,7 @@ if [[ -f "$DOCKERFILE_PATH" ]]; then
       code=$(jq -r '.code' <<< "$finding")
       msg=$(jq -r '.message' <<< "$finding")
       title="Hadolint [$code] $msg"
-      body=$(printf "```json\n%s\n```" "$finding")
+      body=$(printf '```json\n%s\n```' "$finding")
 
       mark_problem
       issue_info=$(find_issue "$title" || true)
@@ -56,7 +78,7 @@ if [[ -f "$DOCKERFILE_PATH" ]]; then
       pkg=$(jq -r '.PkgName' <<< "$vuln")
       sev=$(jq -r '.Severity' <<< "$vuln")
       title="Trivy Docker: $id in $pkg ($sev)"
-      body=$(printf "```json\n%s\n```" "$vuln")
+      body=$(printf '```json\n%s\n```' "$vuln")
 
       mark_problem
       issue_info=$(find_issue "$title" || true)
