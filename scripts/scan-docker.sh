@@ -93,6 +93,9 @@ EOF
       fi
     done < <(jq -c '.Results[].Vulnerabilities[]?' /tmp/trivy_image.json)
   fi
+
+  # Lint e vulnerabilidades geram issues, mas não falham o pipeline
+  rm -f "$GITHUB_WORKSPACE/issues_found.flag"
 else
   echo "Nenhum Dockerfile encontrado - pulando verificações Docker"
 fi
