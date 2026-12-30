@@ -10,29 +10,7 @@ IMAGE="imagem-verificada"
 DOCKERFILE_PATH="$WORKDIR/$CTX/Dockerfile"
 
 if [[ -f "$DOCKERFILE_PATH" ]]; then
-  set +e
-  docker build -t "$IMAGE" "$WORKDIR/$CTX"
-  BUILD_EXIT=$?
-  set -e
-
-  if [[ "$BUILD_EXIT" -ne 0 ]]; then
-    title="Docker build failed"
-    body="Falha ao construir a imagem Docker usando o contexto \`$CTX\` e o Dockerfile \`$DOCKERFILE_PATH\`."
-
-    mark_problem
-    issue_info=$(find_issue "$title" || true)
-
-    if [[ -z "$issue_info" ]]; then
-      create_issue "$title" "$body" "docker-security"
-    else
-      num="${issue_info%%:*}"
-      state="${issue_info##*:}"
-
-      if [[ "$state" == "closed" ]]; then
-        reopen_issue "$num"
-      fi
-    fi
-  fi
+  docker build -t "$IMAGE" "$CTX"
 
   #################### SCAN HADOLINT ####################
   set +e
